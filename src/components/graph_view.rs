@@ -1,3 +1,5 @@
+use dagre::graph::{Graph, GraphOptions};
+use dagre::{layout as dagre_layout, LayoutOptions as DagreLayoutOptions, NodeLabel as DagreNodeLabel, EdgeLabel as DagreEdgeLabel, GraphLabel as DagreGraphLabel, RankDir as DagreRankDir};
 use leptos::prelude::*;
 use serde_json::Value;
 use wasm_bindgen::closure::Closure;
@@ -20,7 +22,10 @@ pub fn GraphView(value: Value) -> AnyView {
         }.into_any();
     }
 
-    let (cards, edges, content_width, content_height) = build_graph(&value);
+    // Collect nodes and edges, build graph with dagre
+    let node_data = collect_nodes(&value);
+    let edge_data = collect_edges(&value);
+    let graph_data = build_graph(&node_data, &edge_data);
 
     // Container dimensions - measure dynamically
     let container_width = RwSignal::new(800.0);
@@ -34,8 +39,6 @@ pub fn GraphView(value: Value) -> AnyView {
     let pan_start = RwSignal::new((0.0, 0.0));
 
     // Compute fit-to-view values
-    // Returns (zoom, pan_x, pan_y) where pan values are in screen space
-    // The transform uses: translate(pan) scale(zoom) so pan is in screen pixels
     fn compute_fit(cw: f64, ch: f64, content_w: f64, content_h: f64) -> (f64, f64, f64) {
         let zoom = (cw / content_w).min(ch / content_h).min(1.0).max(0.05);
         let scaled_w = content_w * zoom;
@@ -59,8 +62,8 @@ pub fn GraphView(value: Value) -> AnyView {
         let (f_zoom, f_pan_x, f_pan_y) = compute_fit(
             container_width.get(),
             container_height.get(),
-            content_width,
-            content_height
+            graph_data.width,
+            graph_data.height
         );
         zoom.set(f_zoom);
         pan_x.set(f_pan_x);
@@ -71,15 +74,15 @@ pub fn GraphView(value: Value) -> AnyView {
         let (f_zoom, f_pan_x, f_pan_y) = compute_fit(
             container_width.get(),
             container_height.get(),
-            content_width,
-            content_height
+            graph_data.width,
+            graph_data.height
         );
         zoom.set(f_zoom);
         pan_x.set(f_pan_x);
         pan_y.set(f_pan_y);
     };
 
-    // Mouse pan handlers - pan in content coordinates (account for zoom)
+    // Mouse pan handlers
     let on_mousedown = move |ev: MouseEvent| {
         if ev.button() == 0 {
             is_panning.set(true);
@@ -109,8 +112,7 @@ pub fn GraphView(value: Value) -> AnyView {
         zoom.set(new_zoom);
     };
 
-    // Memo for transform string - translate first, then scale
-    // translate is in screen pixels, scale zooms from the origin
+    // Memo for transform string
     let transform = Memo::new(move |_| {
         format!("translate({}, {}) scale({})", pan_x.get(), pan_y.get(), zoom.get())
     });
@@ -118,14 +120,13 @@ pub fn GraphView(value: Value) -> AnyView {
     // Measure container and set initial fit-to-view
     let container_ref = NodeRef::<leptos::html::Div>::new();
     
-    // Download SVG handler - find SVG inside container
+    // Download SVG handler
     let download_svg = move |_| {
         if let Some(container) = container_ref.get() {
             let svg_elem = container.query_selector("svg").ok().flatten()
                 .and_then(|e| e.dyn_into::<web_sys::Element>().ok());
             if let Some(svg) = svg_elem {
                 let svg_string = svg.outer_html();
-                // Prepend XML declaration for valid standalone SVG
                 let svg_with_xml_decl = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{}", svg_string);
                 let window = web_sys::window().unwrap();
                 let doc = window.document().unwrap();
@@ -147,22 +148,7 @@ pub fn GraphView(value: Value) -> AnyView {
         }
     };
 
-    Effect::new(move |_| {
-        if let Some(div) = container_ref.get() {
-            let cw = div.client_width() as f64;
-            let ch = div.client_height() as f64;
-            if cw > 0.0 && ch > 0.0 {
-                container_width.set(cw);
-                container_height.set(ch);
-                let (f_zoom, f_pan_x, f_pan_y) = compute_fit(cw, ch, content_width, content_height);
-                zoom.set(f_zoom);
-                pan_x.set(f_pan_x);
-                pan_y.set(f_pan_y);
-            }
-        }
-    });
-
-    // Retry measurement after a short delay for cases where the container isn't ready immediately
+    // Measure container once on mount — avoid repeated DOM reads
     Effect::new(move |_| {
         let cw_signal = container_width;
         let ch_signal = container_height;
@@ -170,8 +156,8 @@ pub fn GraphView(value: Value) -> AnyView {
         let px_signal = pan_x;
         let py_signal = pan_y;
         let cref = container_ref;
-        let c_w = content_width;
-        let c_h = content_height;
+        let gd_width = graph_data.width;
+        let gd_height = graph_data.height;
         
         let closure = Closure::once(move || {
             if let Some(div) = cref.get() {
@@ -180,7 +166,7 @@ pub fn GraphView(value: Value) -> AnyView {
                 if cw > 0.0 && ch > 0.0 {
                     cw_signal.set(cw);
                     ch_signal.set(ch);
-                    let (f_zoom, f_pan_x, f_pan_y) = compute_fit(cw, ch, c_w, c_h);
+                    let (f_zoom, f_pan_x, f_pan_y) = compute_fit(cw, ch, gd_width, gd_height);
                     z_signal.set(f_zoom);
                     px_signal.set(f_pan_x);
                     py_signal.set(f_pan_y);
@@ -192,9 +178,9 @@ pub fn GraphView(value: Value) -> AnyView {
             .unwrap()
             .set_timeout_with_callback_and_timeout_and_arguments_0(
                 closure.as_ref().unchecked_ref(),
-                100,
+                50,
             );
-        closure.forget(); // Keep the closure alive for the setTimeout callback
+        closure.forget();
     });
 
     view! {
@@ -209,110 +195,145 @@ pub fn GraphView(value: Value) -> AnyView {
                     {move || format!("{}%", (zoom.get() * 100.0) as i32)}
                 </span>
             </div>
-            <svg 
-                xmlns="http://www.w3.org/2000/svg"
-                style="width: 100%; height: 100%;"
-                on:mousedown=on_mousedown
-                on:mousemove=on_mousemove
-                on:mouseup=on_mouseup
-                on:mouseleave=on_mouseup
-                on:wheel=on_wheel
-            >
-                <defs>
-                    <pattern id="graph-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e5e7eb" stroke-width="0.5"/>
-                    </pattern>
-                </defs>
-                <rect width={content_width as i64} height={content_height as i64} fill="url(#graph-grid)"/>
-                <g>
-                    <g transform=move || transform.get()>
-                        {edges.iter().map(|edge| {
-                            let d = format!("M {} {} C {} {}, {} {}, {} {}", 
-                                edge.x1, edge.y1,
-                                (edge.x1 + edge.x2) / 2.0, edge.y1,
-                                (edge.x1 + edge.x2) / 2.0, edge.y2,
-                                edge.x2, edge.y2);
-                            let label_mid_x = (edge.x1 + edge.x2) / 2.0;
-                            let label_mid_y = (edge.y1 + edge.y2) / 2.0;
-                            view! {
-                                <path
-                                    class="graph-edge-light"
-                                    d=d
-                                />
-                                <text
-                                    class="graph-edge-label-light"
-                                    x=label_mid_x
-                                    y=label_mid_y - 6.0
-                                    text_anchor="middle"
-                                >
-                                    {edge.label.clone()}
-                                </text>
-                            }
-                        }).collect_view()}
-                        {cards.iter().map(|card| {
-                            let card_width = 180.0;
-                            let field_height = 20.0;
-                            let header_height = 24.0;
-                            let padding = 12.0;
-                            let card_height = header_height + padding * 2.0 + card.fields.len() as f64 * field_height + 8.0;
-                            let rx = 6.0;
-                            
-                            view! {
-                                <g transform=format!("translate({}, {})", card.x, card.y)>
-                                    <rect
-                                        x=0
-                                        y=0
-                                        width=card_width
-                                        height=card_height
-                                        rx=rx
-                                        fill="#ffffff"
-                                        stroke="#d1d5db"
-                                        stroke_width="1"
-                                    />
-                                    <rect
-                                        x=0
-                                        y=0
-                                        width=card_width
-                                        height=header_height
-                                        fill="none"
-                                    />
-                                    <line
-                                        x1=0
-                                        y1=header_height
-                                        x2=card_width
-                                        y2=header_height
-                                        stroke="#e5e7eb"
-                                        stroke_width="1"
-                                    />
-                                    <text
-                                        x=padding
-                                        y=header_height - 6.0
-                                        fill="#7c3aed"
-                                        style="font-family: monospace; font-size: 12px; font-weight: 600;"
-                                    >
-                                        {card.title.clone()}
-                                    </text>
-                                    {card.fields.iter().enumerate().map(|(i, (key, val_text, val_color))| {
-                                        let text_y = header_height + padding + i as f64 * field_height + 14.0;
-                                        view! {
+            {
+                let cards = graph_data.cards;
+                let edges = graph_data.edges;
+                let content_width = graph_data.width;
+                let content_height = graph_data.height;
+
+                view! {
+                    <svg 
+                        xmlns="http://www.w3.org/2000/svg"
+                        style="width: 100%; height: 100%;"
+                        on:mousedown=on_mousedown
+                        on:mousemove=on_mousemove
+                        on:mouseup=on_mouseup
+                        on:mouseleave=on_mouseup
+                        on:wheel=on_wheel
+                    >
+                        <defs>
+                            <pattern id="graph-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e5e7eb" stroke-width="0.5"/>
+                            </pattern>
+                        </defs>
+                        <rect width={content_width as i64} height={content_height as i64} fill="url(#graph-grid)"/>
+                        <g>
+                            <g transform=move || transform.get()>
+                                {edges.iter().map(|edge| {
+                                    let d = if edge.points.is_empty() {
+                                        String::new()
+                                    } else {
+                                        let mut path = format!("M {} {}", edge.points[0].0, edge.points[0].1);
+                                        for point in edge.points.iter().skip(1) {
+                                            path.push_str(&format!(" L {} {}", point.0, point.1));
+                                        }
+                                        path
+                                    };
+                                    let label_mid_x = edge.points.first().map(|p| p.0).unwrap_or(0.0);
+                                    let label_mid_y = edge.points.first().map(|p| p.1).unwrap_or(0.0);
+                                    view! {
+                                        <path
+                                            class="graph-edge-light"
+                                            d=d
+                                        />
+                                        <text
+                                            class="graph-edge-label-light"
+                                            x=label_mid_x
+                                            y=label_mid_y - 6.0
+                                            text_anchor="middle"
+                                        >
+                                            {edge.label.clone()}
+                                        </text>
+                                    }
+                                }).collect_view()}
+                                {cards.iter().map(|card| {
+                                    let card_width = card.width;
+                                    let card_height = card.height;
+                                    let header_height = 24.0;
+                                    let padding = 12.0;
+                                    let field_height = 20.0;
+                                    let rx = 6.0;
+                                    
+                                    view! {
+                                        <g transform=format!("translate({}, {})", card.x, card.y)>
+                                            <rect
+                                                x=0
+                                                y=0
+                                                width=card_width
+                                                height=card_height
+                                                rx=rx
+                                                fill="#ffffff"
+                                                stroke="#d1d5db"
+                                                stroke_width="1"
+                                            />
+                                            <rect
+                                                x=0
+                                                y=0
+                                                width=card_width
+                                                height=header_height
+                                                fill="none"
+                                            />
+                                            <line
+                                                x1=0
+                                                y1=header_height
+                                                x2=card_width
+                                                y2=header_height
+                                                stroke="#e5e7eb"
+                                                stroke_width="1"
+                                            />
                                             <text
                                                 x=padding
-                                                y=text_y
-                                                style="font-family: monospace; font-size: 11px;"
+                                                y=header_height - 6.0
+                                                fill="#7c3aed"
+                                                style="font-family: monospace; font-size: 12px; font-weight: 600;"
                                             >
-                                                <tspan fill="#7c3aed" style="font-weight: 500;">{key.clone()}</tspan>
-                                                <tspan fill=val_color.clone() dx="4">{val_text.clone()}</tspan>
+                                                {card.title.clone()}
                                             </text>
-                                        }
-                                    }).collect_view()}
-                                </g>
-                            }
-                        }).collect_view()}
-                    </g>
-                </g>
-            </svg>
+                                            {card.fields.iter().enumerate().map(|(i, (key, val_text, val_color))| {
+                                                let text_y = header_height + padding + i as f64 * field_height + 14.0;
+                                                view! {
+                                                    <text
+                                                        x=padding
+                                                        y=text_y
+                                                        style="font-family: monospace; font-size: 11px;"
+                                                    >
+                                                        <tspan fill="#7c3aed" style="font-weight: 500;">{key.clone()}</tspan>
+                                                        <tspan fill=val_color.clone() dx="4">{val_text.clone()}</tspan>
+                                                    </text>
+                                                }
+                                            }).collect_view()}
+                                        </g>
+                                    }
+                                }).collect_view()}
+                            </g>
+                        </g>
+                    </svg>
+                }.into_any()
+            }
         </div>
     }.into_any()
+}
+
+/// Collected node data
+struct NodeEntry {
+    id: String,
+    value: Value,
+}
+
+/// Collected edge data
+struct EdgeEntry {
+    from: String,
+    to: String,
+    label: String,
+}
+
+/// Graph data returned by the layout engine
+#[derive(Clone)]
+struct GraphData {
+    cards: Vec<GraphCard>,
+    edges: Vec<GraphEdge>,
+    width: f64,
+    height: f64,
 }
 
 fn count_nodes(value: &Value) -> usize {
@@ -323,45 +344,88 @@ fn count_nodes(value: &Value) -> usize {
     }
 }
 
+/// Collect all nodes from JSON
+fn collect_nodes(value: &Value) -> Vec<NodeEntry> {
+    let mut nodes = Vec::new();
+    fn collect(v: &Value, node_id: &str, nodes: &mut Vec<NodeEntry>) {
+        nodes.push(NodeEntry { id: node_id.to_string(), value: v.clone() });
+        match v {
+            Value::Object(map) => {
+                for (k, val) in map {
+                    if matches!(val, Value::Object(_) | Value::Array(_)) {
+                        let child_id = format!("{}~{}", node_id, k);
+                        collect(val, &child_id, nodes);
+                    }
+                }
+            }
+            Value::Array(arr) => {
+                for (i, val) in arr.iter().enumerate() {
+                    if matches!(val, Value::Object(_) | Value::Array(_)) {
+                        let child_id = format!("{}~{}", node_id, i);
+                        collect(val, &child_id, nodes);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    collect(value, "root", &mut nodes);
+    nodes
+}
+
+/// Collect all edges from JSON
+fn collect_edges(value: &Value) -> Vec<EdgeEntry> {
+    let mut edges = Vec::new();
+    fn collect(v: &Value, node_id: &str, edges: &mut Vec<EdgeEntry>) {
+        match v {
+            Value::Object(map) => {
+                for (k, val) in map {
+                    if matches!(val, Value::Object(_) | Value::Array(_)) {
+                        let child_id = format!("{}~{}", node_id, k);
+                        edges.push(EdgeEntry {
+                            from: node_id.to_string(),
+                            to: child_id.clone(),
+                            label: k.clone(),
+                        });
+                        collect(val, &child_id, edges);
+                    }
+                }
+            }
+            Value::Array(arr) => {
+                for (i, val) in arr.iter().enumerate() {
+                    if matches!(val, Value::Object(_) | Value::Array(_)) {
+                        let child_id = format!("{}~{}", node_id, i);
+                        edges.push(EdgeEntry {
+                            from: node_id.to_string(),
+                            to: child_id.clone(),
+                            label: i.to_string(),
+                        });
+                        collect(val, &child_id, edges);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    collect(value, "root", &mut edges);
+    edges
+}
+
 /// A card node in the graph, showing title and list of fields
+#[derive(Clone)]
 struct GraphCard {
     x: f64,
     y: f64,
+    width: f64,
+    height: f64,
     title: String,
     fields: Vec<(String, String, String)>, // (key, value_text, value_color)
 }
 
+#[derive(Clone)]
 struct GraphEdge {
-    x1: f64,
-    y1: f64,
-    x2: f64,
-    y2: f64,
+    points: Vec<(f64, f64)>, // waypoints from layout engine
     label: String,
-}
-
-struct BoundingBox {
-    min_x: f64,
-    min_y: f64,
-    max_x: f64,
-    max_y: f64,
-}
-
-impl BoundingBox {
-    fn new() -> Self {
-        Self {
-            min_x: f64::INFINITY,
-            min_y: f64::INFINITY,
-            max_x: f64::NEG_INFINITY,
-            max_y: f64::NEG_INFINITY,
-        }
-    }
-
-    fn expand(&mut self, x: f64, y: f64, w: f64, h: f64) {
-        self.min_x = self.min_x.min(x);
-        self.min_y = self.min_y.min(y);
-        self.max_x = self.max_x.max(x + w);
-        self.max_y = self.max_y.max(y + h);
-    }
 }
 
 /// Convert a primitive value to display text and color
@@ -379,196 +443,161 @@ fn value_display(v: &Value) -> (String, String) {
     }
 }
 
-/// Horizontal left-to-right tree layout
-fn build_graph(value: &Value) -> (Vec<GraphCard>, Vec<GraphEdge>, f64, f64) {
-    let mut cards = Vec::new();
-    let mut edges = Vec::new();
-
-    const CARD_WIDTH: f64 = 180.0;
-    const H_GAP: f64 = 50.0; // horizontal gap between parent and children columns
-    const V_GAP: f64 = 10.0; // vertical gap between sibling cards
-    const PADDING: f64 = 30.0;
-
-    // Compute card height based on field count
-    fn card_height(v: &Value) -> f64 {
-        let field_count = match v {
-            Value::Object(map) => {
-                // Count primitive fields + nested summaries
-                map.len()
-            }
-            Value::Array(arr) => {
-                if arr.is_empty() { 1 } else { arr.len() }
-            }
-            _ => 1,
-        };
-        let fields = if field_count == 0 { 1 } else { field_count };
-        24.0 + 24.0 + fields as f64 * 20.0 + 8.0 // header + padding + fields + bottom
-    }
-
-    // First pass: compute subtree height (vertical space needed)
-    // Only count nested objects/arrays since those are the only ones that branch to child cards
-    fn subtree_height(v: &Value) -> f64 {
-        match v {
-            Value::Object(map) => {
-                if map.is_empty() {
-                    return card_height(v);
-                }
-                let nested: Vec<&Value> = map.values()
-                    .filter(|val| matches!(val, Value::Object(_) | Value::Array(_)))
-                    .collect();
-                if nested.is_empty() {
-                    return card_height(v);
-                }
-                let children_h: f64 = nested.iter()
-                    .map(|child| subtree_height(child) + V_GAP)
-                    .sum::<f64>() - V_GAP;
-                children_h.max(card_height(v))
-            }
-            Value::Array(arr) => {
-                if arr.is_empty() {
-                    return card_height(v);
-                }
-                let children_h: f64 = arr.iter()
-                    .map(|child| subtree_height(child) + V_GAP)
-                    .sum::<f64>() - V_GAP;
-                children_h.max(card_height(v))
-            }
-            _ => card_height(v),
+/// Compute the card height for a given JSON value
+fn card_height(v: &Value) -> f64 {
+    let field_count = match v {
+        Value::Object(map) => map.len(),
+        Value::Array(arr) => {
+            if arr.is_empty() { 1 } else { arr.len() }
         }
-    }
+        _ => 1,
+    };
+    let fields = if field_count == 0 { 1 } else { field_count };
+    24.0 + 24.0 + fields as f64 * 20.0 + 8.0
+}
 
-    // Second pass: position cards (horizontal layout, left-to-right)
-    fn traverse(
-        v: &Value,
-        key: &str,
-        x: f64,
-        y: f64,
-        cards: &mut Vec<GraphCard>,
-        edges: &mut Vec<GraphEdge>,
-        bounds: &mut BoundingBox,
-    ) {
-        // Build fields list for this card
-        let mut fields = Vec::new();
-        let title = match v {
-            Value::Object(map) => {
-                for (k, val) in map {
-                    let (val_text, val_color) = value_display(val);
-                    fields.push((k.clone(), val_text, val_color));
-                }
-                format!("{}: {{{} keys}}", key, map.len())
+/// Build card fields and title from a JSON value
+fn build_card_fields_and_title(id: &str, val: &Value) -> (String, Vec<(String, String, String)>) {
+    let mut fields = Vec::new();
+    let title = match val {
+        Value::Object(map) => {
+            for (k, v) in map {
+                let (val_text, val_color) = value_display(v);
+                fields.push((k.clone(), val_text, val_color));
             }
-            Value::Array(arr) => {
-                if arr.is_empty() {
-                    fields.push(("empty".to_string(), "[]".to_string(), "#9ca3af".to_string()));
-                }
-                format!("{}: [{} items]", key, arr.len())
-            }
-            Value::String(s) => {
-                let truncated: String = s.chars().take(20).collect();
-                fields.push((key.to_string(), format!("\"{}\"", truncated), "#ec4899".to_string()));
-                key.to_string()
-            }
-            Value::Number(n) => {
-                fields.push((key.to_string(), n.to_string(), "#ec4899".to_string()));
-                key.to_string()
-            }
-            Value::Bool(b) => {
-                fields.push((key.to_string(), b.to_string(), "#8b5cf6".to_string()));
-                key.to_string()
-            }
-            Value::Null => {
-                fields.push((key.to_string(), "null".to_string(), "#9ca3af".to_string()));
-                key.to_string()
-            }
-        };
-
-        let ch = card_height(v);
-        cards.push(GraphCard { x, y, title, fields });
-        bounds.expand(x, y, CARD_WIDTH, ch);
-
-        let child_x = x + CARD_WIDTH + H_GAP;
-
-        match v {
-            Value::Object(map) => {
-                // Only branch to nested objects/arrays
-                let nested: Vec<(&String, &Value)> = map.iter()
-                    .filter(|(_, val)| matches!(val, Value::Object(_) | Value::Array(_)))
-                    .collect();
-                
-                if nested.is_empty() {
-                    return;
-                }
-
-                let total_h: f64 = nested.iter()
-                    .map(|(_, v)| subtree_height(v) + V_GAP)
-                    .sum::<f64>() - V_GAP;
-                let start_y = y + ch / 2.0 - total_h / 2.0;
-                let mut cy = start_y;
-
-                for (k, val) in nested {
-                    let edge_y1 = y + ch / 2.0;
-                    let edge_y2 = cy + card_height(val) / 2.0;
-                    edges.push(GraphEdge {
-                        x1: x + CARD_WIDTH,
-                        y1: edge_y1,
-                        x2: child_x,
-                        y2: edge_y2,
-                        label: k.clone(),
-                    });
-                    traverse(val, k.as_str(), child_x, cy, cards, edges, bounds);
-                    cy += subtree_height(val) + V_GAP;
-                }
-            }
-            Value::Array(arr) => {
-                if arr.is_empty() {
-                    return;
-                }
-
-                let total_h: f64 = arr.iter()
-                    .map(|v| subtree_height(v) + V_GAP)
-                    .sum::<f64>() - V_GAP;
-                let start_y = y + ch / 2.0 - total_h / 2.0;
-                let mut cy = start_y;
-
-                for (i, val) in arr.iter().enumerate() {
-                    let edge_y1 = y + ch / 2.0;
-                    let edge_y2 = cy + card_height(val) / 2.0;
-                    edges.push(GraphEdge {
-                        x1: x + CARD_WIDTH,
-                        y1: edge_y1,
-                        x2: child_x,
-                        y2: edge_y2,
-                        label: i.to_string(),
-                    });
-                    traverse(val, &i.to_string(), child_x, cy, cards, edges, bounds);
-                    cy += subtree_height(val) + V_GAP;
-                }
-            }
-            _ => {}
+            let key = id.trim_start_matches("root~").split('~').next().unwrap_or("root");
+            format!("{}: {{{} keys}}", key, map.len())
         }
+        Value::Array(arr) => {
+            if arr.is_empty() {
+                fields.push(("empty".to_string(), "[]".to_string(), "#9ca3af".to_string()));
+            }
+            let key = id.trim_start_matches("root~").split('~').last().unwrap_or("root");
+            format!("{}: [{} items]", key, arr.len())
+        }
+        Value::String(s) => {
+            let truncated: String = s.chars().take(20).collect();
+            fields.push((id.to_string(), format!("\"{}\"", truncated), "#ec4899".to_string()));
+            id.to_string()
+        }
+        Value::Number(n) => {
+            fields.push((id.to_string(), n.to_string(), "#ec4899".to_string()));
+            id.to_string()
+        }
+        Value::Bool(b) => {
+            fields.push((id.to_string(), b.to_string(), "#8b5cf6".to_string()));
+            id.to_string()
+        }
+        Value::Null => {
+            fields.push((id.to_string(), "null".to_string(), "#9ca3af".to_string()));
+            id.to_string()
+        }
+    };
+    (title, fields)
+}
+
+/// Compute bounding box and shift cards/edges to positive coordinates
+fn normalize_layout(cards: &mut Vec<GraphCard>, edges: &mut Vec<GraphEdge>) -> (f64, f64) {
+    let mut min_x = f64::INFINITY;
+    let mut min_y = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+
+    for card in cards.iter() {
+        min_x = min_x.min(card.x);
+        min_y = min_y.min(card.y);
+        max_x = max_x.max(card.x + card.width);
+        max_y = max_y.max(card.y + card.height);
     }
 
-    let mut bounds = BoundingBox::new();
-    traverse(value, "root", PADDING, PADDING, &mut cards, &mut edges, &mut bounds);
+    let padding = 30.0;
+    let width = (max_x - min_x + padding * 2.0).max(400.0);
+    let height = (max_y - min_y + padding * 2.0).max(300.0);
 
-    // Compute total dimensions from actual bounding box
-    let width = bounds.max_x - bounds.min_x + PADDING * 2.0;
-    let height = bounds.max_y - bounds.min_y + PADDING * 2.0;
-
-    // Shift all cards so the bounding box starts at PADDING
-    let offset_x = -bounds.min_x + PADDING;
-    let offset_y = -bounds.min_y + PADDING;
-    for card in &mut cards {
+    let offset_x = -min_x + padding;
+    let offset_y = -min_y + padding;
+    for card in cards.iter_mut() {
         card.x += offset_x;
         card.y += offset_y;
     }
-    for edge in &mut edges {
-        edge.x1 += offset_x;
-        edge.y1 += offset_y;
-        edge.x2 += offset_x;
-        edge.y2 += offset_y;
+    for edge in edges {
+        for (px, py) in &mut edge.points {
+            *px += offset_x;
+            *py += offset_y;
+        }
     }
 
-    (cards, edges, width.max(400.0), height.max(300.0))
+    (width, height)
+}
+
+/// Build graph using dagre layout engine
+fn build_graph(node_data: &[NodeEntry], edge_data: &[EdgeEntry]) -> GraphData {
+    const CARD_WIDTH: f64 = 180.0;
+
+    let mut g = Graph::with_options(GraphOptions {
+        directed: true,
+        multigraph: false,
+        compound: false,
+    });
+
+    g.set_graph_label(DagreGraphLabel {
+        rankdir: DagreRankDir::LR,
+        nodesep: 10.0,
+        ranksep: 50.0,
+        edgesep: 10.0,
+        marginx: 30.0,
+        marginy: 30.0,
+        ..Default::default()
+    });
+
+    for entry in node_data {
+        let h = card_height(&entry.value);
+        let mut label = DagreNodeLabel::default();
+        label.width = CARD_WIDTH;
+        label.height = h;
+        g.set_node(entry.id.clone(), Some(label));
+    }
+
+    for edge in edge_data {
+        g.set_edge(edge.from.clone(), edge.to.clone(), Some(DagreEdgeLabel::default()), None);
+    }
+
+    let opts = DagreLayoutOptions {
+        rankdir: DagreRankDir::LR,
+        ..Default::default()
+    };
+    dagre_layout(&mut g, Some(opts));
+
+    let mut cards = Vec::new();
+    for entry in node_data {
+        if let Some(node) = g.node(entry.id.as_str()) {
+            let x = node.x.unwrap_or(0.0) - CARD_WIDTH / 2.0;
+            let y = node.y.unwrap_or(0.0) - node.height / 2.0;
+            let (title, fields) = build_card_fields_and_title(&entry.id, &entry.value);
+            cards.push(GraphCard {
+                x,
+                y,
+                width: CARD_WIDTH,
+                height: node.height,
+                title,
+                fields,
+            });
+        }
+    }
+
+    let mut edges = Vec::new();
+    for edge in edge_data {
+        if let Some(dagre_edge) = g.edge(edge.from.as_str(), edge.to.as_str(), None) {
+            let points = dagre_edge
+                .points
+                .iter()
+                .map(|p| (p.x, p.y))
+                .collect();
+            edges.push(GraphEdge { points, label: edge.label.clone() });
+        }
+    }
+
+    let (width, height) = normalize_layout(&mut cards, &mut edges);
+    GraphData { cards, edges, width, height }
 }
 

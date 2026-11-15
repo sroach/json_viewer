@@ -33,27 +33,28 @@ impl ViewTab {
 pub fn App() -> impl IntoView {
     let raw_json = RwSignal::new(String::new());
     let active_tab = RwSignal::new(ViewTab::Tree);
+
+    // Single Effect: parse JSON once, update both signals atomically
     let parsed_value = RwSignal::new(None);
+    let has_error = RwSignal::new(None);
 
     Effect::new(move |_| {
         let json = raw_json.get();
         if json.trim().is_empty() {
             parsed_value.set(None);
-            return;
-        }
-        let result = json_parser::parse(&json);
-        parsed_value.set(result.ok());
-    });
-
-    let has_error = RwSignal::new(None);
-    Effect::new(move |_| {
-        let json = raw_json.get();
-        if json.trim().is_empty() {
             has_error.set(None);
             return;
         }
-        let result = json_parser::parse(&json);
-        has_error.set(result.err());
+        match json_parser::parse(&json) {
+            Ok(value) => {
+                parsed_value.set(Some(value));
+                has_error.set(None);
+            }
+            Err(e) => {
+                parsed_value.set(None);
+                has_error.set(Some(e));
+            }
+        }
     });
 
     view! {
@@ -177,14 +178,20 @@ fn ViewPanel(
     parsed_value: RwSignal<Option<Value>>,
     has_error: RwSignal<Option<json_parser::ParseError>>,
 ) -> impl IntoView {
+    // Memo: track which view state we're in to avoid recreating components
+    let view_state = Memo::new(move |_| {
+        let error = has_error.get();
+        let value = parsed_value.get();
+        let tab = active_tab.get();
+        (error, value, tab)
+    });
+
     view! {
         <div class="view-panel">
             <ViewTabs active_tab=active_tab />
             <div class="tab-content">
                 {move || {
-                    let error = has_error.get();
-                    let value = parsed_value.get();
-                    let tab = active_tab.get();
+                    let (error, value, tab) = view_state.get();
                     
                     if let Some(e) = error {
                         view! {

@@ -1,6 +1,6 @@
 use serde_json;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ParseError {
     pub message: String,
     pub line: usize,
