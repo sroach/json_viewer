@@ -1,0 +1,208 @@
+use leptos::prelude::*;
+use serde_json::Value;
+
+use crate::services::json_parser;
+use crate::components::{TreeView, GraphView, TableView, SchemaView, EntityView, ViewTabs};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ViewTab {
+    Tree,
+    Graph,
+    Table,
+    Schema,
+    Entity,
+}
+
+impl ViewTab {
+    pub fn label(&self) -> &'static str {
+        match self {
+            ViewTab::Tree => "Tree",
+            ViewTab::Graph => "Graph",
+            ViewTab::Table => "Table",
+            ViewTab::Schema => "Schema",
+            ViewTab::Entity => "Entity",
+        }
+    }
+
+    pub fn all() -> &'static [ViewTab] {
+        &[ViewTab::Tree, ViewTab::Graph, ViewTab::Table, ViewTab::Schema, ViewTab::Entity]
+    }
+}
+
+#[component]
+pub fn App() -> impl IntoView {
+    let raw_json = RwSignal::new(String::new());
+    let active_tab = RwSignal::new(ViewTab::Tree);
+    let parsed_value = RwSignal::new(None);
+
+    Effect::new(move |_| {
+        let json = raw_json.get();
+        if json.trim().is_empty() {
+            parsed_value.set(None);
+            return;
+        }
+        let result = json_parser::parse(&json);
+        parsed_value.set(result.ok());
+    });
+
+    let has_error = RwSignal::new(None);
+    Effect::new(move |_| {
+        let json = raw_json.get();
+        if json.trim().is_empty() {
+            has_error.set(None);
+            return;
+        }
+        let result = json_parser::parse(&json);
+        has_error.set(result.err());
+    });
+
+    view! {
+        <div class="app-container">
+            <div class="app-header">
+                <h1>"JSON Formatter & Visualizer"</h1>
+            </div>
+            <div class="app-body">
+                <JsonInput raw_json=raw_json />
+                <ViewPanel 
+                    active_tab=active_tab 
+                    parsed_value=parsed_value
+                    has_error=has_error
+                />
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn JsonInput(raw_json: RwSignal<String>) -> impl IntoView {
+    let on_input = move |ev: web_sys::Event| {
+        let target = ev.target().unwrap();
+        let target: web_sys::HtmlTextAreaElement =
+            wasm_bindgen::JsCast::unchecked_into(target);
+        raw_json.set(target.value());
+    };
+
+    let on_file_change = move |ev: web_sys::Event| {
+        let target = ev.target().unwrap();
+        let target: web_sys::HtmlInputElement =
+            wasm_bindgen::JsCast::unchecked_into(target);
+        let files = target.files();
+        if let Some(files) = files {
+            if files.length() > 0 {
+                if let Some(file) = files.get(0) {
+                    let setter = raw_json;
+                    let reader = web_sys::FileReader::new().unwrap();
+                    let reader_clone = reader.clone();
+                    let closure =
+                        wasm_bindgen::closure::Closure::once_into_js(move |_: ()| {
+                            if let Ok(result) = reader_clone.result() {
+                                if let Some(text) = result.as_string() {
+                                    setter.set(text);
+                                }
+                            }
+                        });
+                    let _ = reader.read_as_text(&file);
+                    std::mem::forget(closure);
+                }
+            }
+        }
+    };
+
+    let format_json = move |_| {
+        let json = raw_json.get();
+        if let Ok(value) = json_parser::parse(&json) {
+            if let Ok(formatted) = serde_json::to_string_pretty(&value) {
+                raw_json.set(formatted);
+            }
+        }
+    };
+
+    let minify_json = move |_| {
+        let json = raw_json.get();
+        if let Ok(value) = json_parser::parse(&json) {
+            if let Ok(minified) = serde_json::to_string(&value) {
+                raw_json.set(minified);
+            }
+        }
+    };
+
+    let trigger_upload = move |_| {
+        let doc = web_sys::window().unwrap().document().unwrap();
+        if let Some(el) = doc.get_element_by_id("file-upload") {
+            let input: web_sys::HtmlInputElement =
+                wasm_bindgen::JsCast::unchecked_into(el);
+            input.click();
+        }
+    };
+
+    view! {
+        <div class="input-panel">
+            <div class="input-toolbar">
+                <button on:click=format_json>"Format"</button>
+                <button on:click=minify_json>"Minify"</button>
+                <button on:click=trigger_upload>"Upload File"</button>
+                <input
+                    id="file-upload"
+                    type="file"
+                    accept=".json"
+                    style="display: none;"
+                    on:change=on_file_change
+                />
+            </div>
+            <textarea
+                class="json-textarea"
+                placeholder="Paste your JSON here..."
+                on:input=on_input
+            />
+        </div>
+    }
+}
+
+#[component]
+fn ViewPanel(
+    active_tab: RwSignal<ViewTab>,
+    parsed_value: RwSignal<Option<Value>>,
+    has_error: RwSignal<Option<json_parser::ParseError>>,
+) -> impl IntoView {
+    view! {
+        <div class="view-panel">
+            <ViewTabs active_tab=active_tab />
+            <div class="tab-content">
+                {move || {
+                    let error = has_error.get();
+                    let value = parsed_value.get();
+                    let tab = active_tab.get();
+                    
+                    if let Some(e) = error {
+                        view! {
+                            <div class="error-message">
+                                <span class="error-line">"Error at line "</span>
+                                <span>{e.line}</span>
+                                <span>", column "</span>
+                                <span>{e.column}</span>
+                                <span>": "</span>
+                                <span>{e.message}</span>
+                            </div>
+                        }.into_any()
+                    } else if let Some(value) = value {
+                        match tab {
+                            ViewTab::Tree => view! { <TreeView value=value.clone() /> }.into_any(),
+                            ViewTab::Graph => view! { <GraphView value=value.clone() /> }.into_any(),
+                            ViewTab::Table => view! { <TableView value=value.clone() /> }.into_any(),
+                            ViewTab::Schema => view! { <SchemaView value=value.clone() /> }.into_any(),
+                            ViewTab::Entity => view! { <EntityView value=value.clone() /> }.into_any(),
+                        }
+                    } else {
+                        view! {
+                            <div class="empty-state">
+                                <div class="empty-state-icon">"{ }"</div>
+                                <div class="empty-state-text">"No JSON to display"</div>
+                                <div class="empty-state-hint">"Paste or upload JSON to get started"</div>
+                            </div>
+                        }.into_any()
+                    }
+                }}
+            </div>
+        </div>
+    }
+}

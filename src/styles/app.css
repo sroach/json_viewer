@@ -1,0 +1,697 @@
+/* === CSS Variables / Dark Theme === */
+:root {
+    --bg-primary: #1e1e2e;
+    --bg-secondary: #181825;
+    --bg-tertiary: #313244;
+    --bg-surface: #45475a;
+    --text-primary: #cdd6f4;
+    --text-secondary: #a6adc8;
+    --text-muted: #6c7086;
+    --accent: #89b4fa;
+    --accent-hover: #74c7ec;
+    --border: #585b70;
+    --success: #a6e3a1;
+    --warning: #f9e2af;
+    --error: #f38ba8;
+    --info: #89dceb;
+    --purple: #cba6f7;
+    --peach: #fab387;
+    --teal: #94e2d5;
+    --pink: #f5c2e7;
+    --yellow: #f9e2af;
+    --green: #a6e3a1;
+    --blue: #89b4fa;
+    --red: #f38ba8;
+    --mauve: #cba6f7;
+    --overlay: rgba(0, 0, 0, 0.5);
+    --radius: 8px;
+    --radius-sm: 4px;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* === Reset & Base === */
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+}
+
+body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.6;
+    font-size: 14px;
+}
+
+/* === App Layout === */
+.app-container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+}
+
+.app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background-color: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.app-header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.app-body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+
+/* === JSON Input Panel === */
+.input-panel {
+    display: flex;
+    flex-direction: column;
+    width: 400px;
+    min-width: 300px;
+    max-width: 600px;
+    border-right: 1px solid var(--border);
+    background-color: var(--bg-secondary);
+    flex-shrink: 0;
+}
+
+.input-toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+
+.input-toolbar button {
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: var(--font-sans);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-tertiary);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.input-toolbar button:hover {
+    background-color: var(--bg-surface);
+    border-color: var(--accent);
+}
+
+.input-toolbar button.primary {
+    background-color: var(--accent);
+    color: var(--bg-primary);
+    border-color: var(--accent);
+    font-weight: 600;
+}
+
+.input-toolbar button.primary:hover {
+    background-color: var(--accent-hover);
+}
+
+.json-textarea {
+    flex: 1;
+    width: 100%;
+    padding: 12px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    border: none;
+    outline: none;
+    resize: none;
+    tab-size: 2;
+}
+
+.json-textarea::placeholder {
+    color: var(--text-muted);
+}
+
+/* === Error Display === */
+.error-message {
+    padding: 10px 12px;
+    background-color: rgba(243, 139, 168, 0.1);
+    border-top: 1px solid var(--error);
+    color: var(--error);
+    font-size: 12px;
+    font-family: var(--font-mono);
+}
+
+.error-message .error-line {
+    font-weight: 600;
+}
+
+/* === View Panel === */
+.view-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* === Tabs === */
+.tab-bar {
+    display: flex;
+    gap: 2px;
+    padding: 8px 12px;
+    background-color: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.tab-button {
+    padding: 8px 16px;
+    font-size: 13px;
+    font-family: var(--font-sans);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.tab-button:hover {
+    background-color: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+.tab-button.active {
+    background-color: var(--accent);
+    color: var(--bg-primary);
+    font-weight: 600;
+    border-color: var(--accent);
+}
+
+.tab-content {
+    flex: 1;
+    overflow: auto;
+    padding: 16px;
+}
+
+/* === Tree View === */
+.tree-view {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+.tree-toolbar {
+    display: flex;
+    gap: 8px;
+    padding: 8px 0 12px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+}
+
+.tree-toolbar button {
+    padding: 4px 10px;
+    font-size: 11px;
+    font-family: var(--font-sans);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-tertiary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.tree-toolbar button:hover {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border-color: var(--accent);
+}
+
+.tree-node {
+    position: relative;
+    padding-left: 20px;
+}
+
+.tree-node::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background-color: var(--border);
+}
+
+.tree-node-content {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    padding-left: 4px;
+}
+
+.tree-node-content:hover {
+    background-color: var(--bg-tertiary);
+}
+
+.tree-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    font-size: 10px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.tree-key {
+    color: var(--peach);
+}
+
+.tree-type-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    text-transform: uppercase;
+    flex-shrink: 0;
+}
+
+.type-string {
+    background-color: rgba(166, 227, 161, 0.15);
+    color: var(--green);
+}
+
+.type-number {
+    background-color: rgba(137, 180, 250, 0.15);
+    color: var(--blue);
+}
+
+.type-boolean {
+    background-color: rgba(203, 166, 247, 0.15);
+    color: var(--purple);
+}
+
+.type-null {
+    background-color: rgba(108, 112, 134, 0.15);
+    color: var(--text-muted);
+}
+
+.type-object {
+    background-color: rgba(250, 179, 135, 0.15);
+    color: var(--peach);
+}
+
+.type-array {
+    background-color: rgba(148, 226, 213, 0.15);
+    color: var(--teal);
+}
+
+.tree-value-string {
+    color: var(--green);
+}
+
+.tree-value-number {
+    color: var(--blue);
+}
+
+.tree-value-boolean {
+    color: var(--purple);
+}
+
+.tree-value-null {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.tree-children {
+    padding-left: 12px;
+}
+
+/* === Graph View === */
+.graph-container {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+}
+
+.graph-container svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* Graph zoom/pan controls */
+.graph-controls {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.graph-control-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-family: var(--font-sans);
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #374151;
+    cursor: pointer;
+    transition: all 0.15s;
+    line-height: 1;
+}
+
+.graph-control-btn:hover {
+    background: #f3f4f6;
+    border-color: #9ca3af;
+    color: #111827;
+}
+
+.graph-control-btn:active {
+    background: #e5e7eb;
+}
+
+.graph-zoom-level {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: #6b7280;
+    padding: 0 6px;
+    min-width: 40px;
+    text-align: center;
+}
+
+/* Light-themed graph view (screenshot style) */
+.graph-container-light {
+    background-color: #f9fafb;
+}
+
+.graph-edge-light {
+    stroke: #9ca3af;
+    stroke-width: 1.5;
+    fill: none;
+}
+
+.graph-edge-label-light {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    fill: #6b7280;
+    font-weight: 500;
+}
+
+.graph-node {
+    cursor: grab;
+}
+
+.graph-node rect {
+    rx: 6;
+    ry: 6;
+    stroke-width: 2;
+}
+
+.graph-node text {
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+.graph-edge {
+    stroke: var(--border);
+    stroke-width: 1.5;
+    fill: none;
+}
+
+.graph-edge-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    fill: var(--text-muted);
+}
+
+/* === Table View === */
+.json-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 13px;
+}
+
+.json-table th {
+    position: sticky;
+    top: 0;
+    background-color: var(--bg-tertiary);
+    color: var(--text-secondary);
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.json-table th:hover {
+    color: var(--accent);
+}
+
+.json-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.json-table tr:hover td {
+    background-color: var(--bg-tertiary);
+}
+
+.table-view-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.table-context {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: var(--font-mono);
+    padding: 4px 0;
+}
+
+/* === Schema View === */
+.schema-view {
+    font-family: var(--font-mono);
+    font-size: 13px;
+}
+
+.schema-node {
+    margin-left: 20px;
+    padding: 4px 0;
+}
+
+.schema-type {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    margin-right: 8px;
+    font-weight: 600;
+}
+
+.schema-key {
+    color: var(--peach);
+}
+
+.schema-required {
+    color: var(--error);
+    font-size: 11px;
+    margin-left: 4px;
+}
+
+.schema-optional {
+    color: var(--text-muted);
+    font-size: 11px;
+    margin-left: 4px;
+}
+
+/* === Entity View === */
+.entity-container {
+    width: 100%;
+    min-height: 400px;
+    position: relative;
+}
+
+.entity-content-wrapper {
+    position: relative;
+    overflow: visible;
+}
+
+.entity-card {
+    position: absolute;
+    background-color: var(--bg-secondary);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    width: 280px;
+    box-shadow: var(--shadow);
+    box-sizing: border-box;
+}
+
+.entity-card-header {
+    font-weight: 600;
+    color: var(--accent);
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 13px;
+}
+
+.entity-card-field {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    border-bottom: 1px solid rgba(88, 91, 112, 0.3);
+}
+
+.entity-card-field:last-child {
+    border-bottom: none;
+}
+
+.entity-field-key {
+    color: var(--peach);
+    font-weight: 500;
+}
+
+.entity-field-value {
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Entity download controls */
+.entity-controls {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    display: flex;
+    gap: 4px;
+}
+
+.entity-control-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: var(--font-sans);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.entity-control-btn:hover {
+    background: var(--bg-surface);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.entity-control-btn:active {
+    background: var(--bg-tertiary);
+}
+
+/* === Empty State === */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-muted);
+    text-align: center;
+    gap: 12px;
+}
+
+.empty-state-icon {
+    font-size: 48px;
+    opacity: 0.5;
+}
+
+.empty-state-text {
+    font-size: 16px;
+}
+
+.empty-state-hint {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+/* === Scrollbar === */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--bg-surface);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+/* === Responsive === */
+@media (max-width: 768px) {
+    .app-body {
+        flex-direction: column;
+    }
+
+    .input-panel {
+        width: 100%;
+        max-width: none;
+        height: 200px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+}
