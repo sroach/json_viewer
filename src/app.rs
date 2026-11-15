@@ -135,6 +135,18 @@ fn JsonInput(raw_json: RwSignal<String>) -> impl IntoView {
         }
     };
 
+    let textarea_ref = NodeRef::<leptos::html::Textarea>::new();
+
+    Effect::new(move |_| {
+        if let Some(el) = textarea_ref.get() {
+            let current = el.value();
+            let signal_val = raw_json.get();
+            if current != signal_val {
+                el.set_value(&signal_val);
+            }
+        }
+    });
+
     view! {
         <div class="input-panel">
             <div class="input-toolbar">
@@ -153,6 +165,7 @@ fn JsonInput(raw_json: RwSignal<String>) -> impl IntoView {
                 class="json-textarea"
                 placeholder="Paste your JSON here..."
                 on:input=on_input
+                node_ref=textarea_ref
             />
         </div>
     }
