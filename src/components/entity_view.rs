@@ -45,11 +45,9 @@ pub fn EntityView(value: Value) -> impl IntoView {
         
         // Cards
         for card in cards {
-            let card_w = 280.0;
-            let header_h = 28.0;
-            let field_h = 28.0;
+            let card_w = CARD_WIDTH_CONST;
             let field_count = card.fields.len().max(1);
-            let card_h = header_h + field_count as f64 * field_h + 10.0;
+            let card_h = entity_card_height(field_count as f64);
             
             // Card background
             svg.push_str(&format!(
@@ -59,17 +57,17 @@ pub fn EntityView(value: Value) -> impl IntoView {
             
             // Header
             svg.push_str(&format!(
-                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"6\" fill=\"#3a2256\"/>",
-                card.x, card.y, card_w, header_h
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"36\" rx=\"6\" fill=\"#3a2256\"/>",
+                card.x, card.y, card_w
             ));
             svg.push_str(&format!(
                 "<text x=\"{}\" y=\"{}\" fill=\"#cba6f7\" font-size=\"12\" font-family=\"monospace\" font-weight=\"600\">{}</text>",
-                card.x + 12.0, card.y + 18.0, escape_xml(&card.title)
+                card.x + 12.0, card.y + 23.0, escape_xml(&card.title)
             ));
             
             // Fields
             for (i, (key, val)) in card.fields.iter().enumerate() {
-                let fy = card.y + header_h + i as f64 * field_h + 16.0;
+                let fy = card.y + 12.0 + CARD_HEADER_HEIGHT_CONST + i as f64 * FIELD_HEIGHT_CONST + 17.0;
                 svg.push_str(&format!(
                     "<text x=\"{}\" y=\"{}\" font-size=\"11\" font-family=\"monospace\"><tspan fill=\"#fab387\">{}</tspan><tspan fill=\"#cdd6f4\">{}</tspan></text>",
                     card.x + 12.0, fy, escape_xml(&key), escape_xml(&val)
@@ -99,7 +97,7 @@ pub fn EntityView(value: Value) -> impl IntoView {
     };
     
     // Compute actual bounding box from all cards and connections
-    let card_w = 280.0;
+    let card_w = CARD_WIDTH_CONST;
     let mut max_x = 0.0;
     let mut max_y = 0.0;
     for card in &cards {
@@ -211,8 +209,6 @@ fn build_entities(value: &Value) -> (Vec<EntityCard>, Vec<EntityConnection>, f64
     let mut connections = Vec::new();
     
     const CARD_WIDTH: f64 = 280.0;
-    const CARD_HEADER_HEIGHT: f64 = 28.0;
-    const FIELD_HEIGHT: f64 = 28.0;
     const H_GAP: f64 = 40.0;
     const V_GAP: f64 = 20.0;
     const PADDING: f64 = 40.0;
@@ -225,7 +221,7 @@ fn build_entities(value: &Value) -> (Vec<EntityCard>, Vec<EntityConnection>, f64
             _ => 1.0,
         };
         let fields = if field_count == 0.0 { 1.0 } else { field_count };
-        CARD_HEADER_HEIGHT + fields * FIELD_HEIGHT + 10.0
+        entity_card_height(fields)
     }
     
     // First pass: compute subtree width
@@ -369,7 +365,7 @@ fn build_entities(value: &Value) -> (Vec<EntityCard>, Vec<EntityConnection>, f64
     let mut max_x = 0.0;
     let mut max_y = 0.0;
     for card in &cards {
-        let card_h = card_height_fn(card);
+        let card_h = card_height_from_fields(&card.fields);
         let card_right = card.x + CARD_WIDTH;
         let card_bottom = card.y + card_h;
         if card_right > max_x { max_x = card_right; }
@@ -385,15 +381,98 @@ fn build_entities(value: &Value) -> (Vec<EntityCard>, Vec<EntityConnection>, f64
     (cards, connections, total_width.max(400.0), total_height.max(300.0))
 }
 
-fn card_height_fn(_card: &EntityCard) -> f64 {
-    CARD_HEADER_HEIGHT_CONST + 1.0 * FIELD_HEIGHT_CONST + 10.0
+/// Rendered card geometry — must stay in sync with the .entity-card* rules in
+/// src/styles/app.css: 36px header + 8px header margin, 44px per field,
+/// 28px card chrome (12px padding * 2 + 2px border * 2), 280px width.
+pub const CARD_WIDTH_CONST: f64 = 280.0;
+const CARD_HEADER_HEIGHT_CONST: f64 = 36.0 + 8.0;
+const FIELD_HEIGHT_CONST: f64 = 44.0;
+const CARD_CHROME_CONST: f64 = 28.0;
+
+/// Height of a rendered entity card with the given number of field rows
+fn entity_card_height(field_count: f64) -> f64 {
+    let fields = if field_count < 1.0 { 1.0 } else { field_count };
+    CARD_CHROME_CONST + CARD_HEADER_HEIGHT_CONST + fields * FIELD_HEIGHT_CONST
 }
 
-const CARD_HEADER_HEIGHT_CONST: f64 = 28.0;
-const FIELD_HEIGHT_CONST: f64 = 28.0;
-
 fn card_height_from_fields(fields: &[(String, String)]) -> f64 {
-    let field_count = fields.len().max(1) as f64;
-    CARD_HEADER_HEIGHT_CONST + field_count * FIELD_HEIGHT_CONST + 10.0
+    entity_card_height(fields.len() as f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Cards rendered as absolutely-positioned 280px-wide boxes must never
+    /// overlap: layout heights have to match the CSS-rendered card heights
+    /// (36px header + 8px margin, 44px per field, 28px chrome).
+    fn assert_no_overlap(cards: &[EntityCard]) {
+        let eps = 0.5;
+        for i in 0..cards.len() {
+            for j in (i + 1)..cards.len() {
+                let a = &cards[i];
+                let b = &cards[j];
+                let a_h = card_height_from_fields(&a.fields);
+                let b_h = card_height_from_fields(&b.fields);
+                let overlap_x = a.x + CARD_WIDTH_CONST - eps > b.x && b.x + CARD_WIDTH_CONST - eps > a.x;
+                let overlap_y = a.y + a_h - eps > b.y && b.y + b_h - eps > a.y;
+                assert!(
+                    !(overlap_x && overlap_y),
+                    "cards '{}' [{}..{} x {}..{}] and '{}' [{}..{} x {}..{}] overlap",
+                    a.title, a.x, a.x + CARD_WIDTH_CONST, a.y, a.y + a_h,
+                    b.title, b.x, b.x + CARD_WIDTH_CONST, b.y, b.y + b_h,
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn given_nested_customer_json_when_laid_out_then_cards_do_not_overlap() {
+        let value = json!({
+            "customer": {
+                "customerId": "CUST-9012",
+                "name": "Elena Rostova",
+                "contact": {
+                    "email": "elena.rostova@example.com",
+                    "marketingOptIn": false,
+                    "phone": "+1-555-019-2834"
+                },
+                "shippingAddress": {
+                    "apartment": "Apt 4B",
+                    "city": "West Hartford",
+                    "country": "USA",
+                    "postalCode": "06107",
+                    "coordinates": { "lat": 41.7621, "lng": -72.742 }
+                }
+            },
+            "specifications": { "backlit": true, "layout": "ANSI", "switchType": "Tactile Brown" },
+            "tags": [ "electronics" ]
+        });
+        let (cards, _, _, _) = build_entities(&value);
+        assert_no_overlap(&cards);
+    }
+
+    #[test]
+    fn given_deep_chain_of_objects_when_laid_out_then_cards_do_not_overlap() {
+        let value = json!({
+            "a": { "x": 1, "b": { "y": 2, "c": { "z": 3, "d": { "w": 4 } } } },
+            "list": [
+                { "first": { "nested": { "value": "deep" } } },
+                { "second": { "nested": { "other": 5 } } }
+            ]
+        });
+        let (cards, _, _, _) = build_entities(&value);
+        assert_no_overlap(&cards);
+    }
+
+    #[test]
+    fn layout_height_matches_rendered_card_height() {
+        // 28 chrome + 44 header(+margin) + n * 44 fields
+        let fields = vec![("k1".to_string(), "v1".to_string())];
+        assert_eq!(card_height_from_fields(&fields), 28.0 + 44.0 + 44.0);
+        assert_eq!(entity_card_height(0.0), 28.0 + 44.0 + 44.0);
+        assert_eq!(entity_card_height(3.0), 28.0 + 44.0 + 3.0 * 44.0);
+    }
 }
 

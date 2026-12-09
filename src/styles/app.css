@@ -24,6 +24,26 @@
     --red: #f38ba8;
     --mauve: #cba6f7;
     --overlay: rgba(0, 0, 0, 0.5);
+    /* Graph view — Apple system dark palette tokens */
+    --graph-canvas-bg: #1c1c1e;
+    --graph-card-fill: #2c2c2e;
+    --graph-card-header-bg: #3a3a3c;
+    --graph-card-hairline: rgba(84, 84, 88, 0.65);
+    --graph-title: #bf5af2;
+    --graph-key: #bf5af2;
+    --graph-string: #ff453a;
+    --graph-number: #0a84ff;
+    --graph-boolean: #bf5af2;
+    --graph-null: #8e8e93;
+    --graph-edge: #636366;
+    --graph-edge-label: #98989d;
+    --graph-toolbar-bg: rgba(28, 28, 30, 0.72);
+    --graph-toolbar-border: rgba(255, 255, 255, 0.1);
+    --graph-control-fg: #ebebf5;
+    --graph-control-hover: rgba(235, 235, 245, 0.08);
+    --graph-control-active: rgba(235, 235, 245, 0.14);
+    --graph-control-muted: #98989d;
+    --graph-focus-ring: rgba(10, 132, 255, 0.4);
     --radius: 8px;
     --radius-sm: 4px;
     --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -354,14 +374,22 @@ body {
     height: 100%;
     position: relative;
     overflow: hidden;
+    background-color: var(--graph-canvas-bg);
 }
 
 .graph-container svg {
     width: 100%;
     height: 100%;
+    display: block;
+    touch-action: none; /* enable pointer-event panning on touch devices */
+    cursor: grab;
 }
 
-/* Graph zoom/pan controls */
+.graph-container svg:active {
+    cursor: grabbing;
+}
+
+/* Graph zoom/pan controls — translucent toolbar material */
 .graph-controls {
     position: absolute;
     top: 12px;
@@ -369,15 +397,18 @@ body {
     z-index: 10;
     display: flex;
     align-items: center;
-    gap: 4px;
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
+    gap: 2px;
+    background: var(--graph-toolbar-bg);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border: 0.5px solid var(--graph-toolbar-border);
+    border-radius: 10px;
     padding: 4px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
 .graph-control-btn {
+    position: relative;
     width: 32px;
     height: 32px;
     display: flex;
@@ -385,77 +416,123 @@ body {
     justify-content: center;
     font-size: 18px;
     font-family: var(--font-sans);
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
-    background: #ffffff;
-    color: #374151;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--graph-control-fg);
     cursor: pointer;
-    transition: all 0.15s;
+    transition: background 0.15s, transform 0.1s;
     line-height: 1;
 }
 
+/* Expand the hit area to the 44x44pt touch-target minimum */
+.graph-control-btn::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+}
+
 .graph-control-btn:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
-    color: #111827;
+    background: var(--graph-control-hover);
 }
 
 .graph-control-btn:active {
-    background: #e5e7eb;
+    background: var(--graph-control-active);
+    transform: scale(0.97);
+}
+
+.graph-control-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px var(--graph-focus-ring);
 }
 
 .graph-zoom-level {
     font-size: 11px;
     font-family: var(--font-mono);
-    color: #6b7280;
+    color: var(--graph-control-muted);
     padding: 0 6px;
     min-width: 40px;
     text-align: center;
 }
 
-/* Light-themed graph view (screenshot style) */
-.graph-container-light {
-    background-color: #f9fafb;
-}
-
-.graph-edge-light {
-    stroke: #9ca3af;
-    stroke-width: 1.5;
-    fill: none;
-}
-
-.graph-edge-label-light {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    fill: #6b7280;
-    font-weight: 500;
-}
-
-.graph-node {
-    cursor: grab;
-}
-
-.graph-node rect {
-    rx: 6;
-    ry: 6;
-    stroke-width: 2;
-}
-
-.graph-node text {
-    font-family: var(--font-mono);
-    font-size: 12px;
-}
-
+/* Graph canvas elements — colors come from the :root tokens so theming
+   stays in one place (the same rules are embedded in the SVG on download) */
 .graph-edge {
-    stroke: var(--border);
+    stroke: var(--graph-edge);
     stroke-width: 1.5;
     fill: none;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.graph-edge-arrow {
+    fill: var(--graph-edge);
 }
 
 .graph-edge-label {
     font-family: var(--font-mono);
-    font-size: 10px;
-    fill: var(--text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    fill: var(--graph-edge-label);
+    /* Halo keeps labels legible over edges, Apple Maps style */
+    paint-order: stroke;
+    stroke: var(--graph-canvas-bg);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+    pointer-events: none;
+    user-select: none;
+}
+
+.graph-card-rect {
+    fill: var(--graph-card-fill);
+    stroke: var(--graph-card-hairline);
+    stroke-width: 0.5;
+}
+
+.graph-card-header {
+    fill: var(--graph-card-header-bg);
+}
+
+.graph-card-separator {
+    stroke: var(--graph-card-hairline);
+    stroke-width: 0.5;
+}
+
+.graph-card-title {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    fill: var(--graph-title);
+}
+
+.graph-field-text {
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+.graph-field-key {
+    fill: var(--graph-key);
+    font-weight: 500;
+}
+
+.graph-val-string {
+    fill: var(--graph-string);
+}
+
+.graph-val-number {
+    fill: var(--graph-number);
+}
+
+.graph-val-boolean {
+    fill: var(--graph-boolean);
+}
+
+.graph-val-null {
+    fill: var(--graph-null);
+}
+
+.graph-val-container {
+    fill: var(--graph-key);
 }
 
 /* === Table View === */
@@ -568,20 +645,32 @@ body {
     box-sizing: border-box;
 }
 
+/* NOTE: the fixed heights below must stay in sync with the layout
+   constants in src/components/entity_view.rs (header 36px + 8px margin,
+   field 44px, card chrome 28px = 12px padding * 2 + 2px border * 2),
+   otherwise cards are positioned using the wrong height and overlap. */
 .entity-card-header {
     font-weight: 600;
     color: var(--accent);
+    height: 36px;
+    box-sizing: border-box;
+    line-height: 27px;
     padding-bottom: 8px;
     margin-bottom: 8px;
     border-bottom: 1px solid var(--border);
     font-family: var(--font-mono);
     font-size: 13px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .entity-card-field {
     display: flex;
     flex-direction: column;
     gap: 1px;
+    height: 44px;
+    box-sizing: border-box;
     padding: 3px 0;
     font-family: var(--font-mono);
     font-size: 12px;
@@ -595,10 +684,12 @@ body {
 .entity-field-key {
     color: var(--peach);
     font-weight: 500;
+    line-height: 18px;
 }
 
 .entity-field-value {
     color: var(--text-primary);
+    line-height: 18px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
