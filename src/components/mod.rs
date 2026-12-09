@@ -1,4 +1,5 @@
 pub mod view_tabs;
+pub mod diagram_viewport;
 pub mod tree_view;
 pub mod graph_view;
 pub mod table_view;
