@@ -46,6 +46,51 @@ pub fn compute_fit(cw: f64, ch: f64, content_w: f64, content_h: f64) -> (f64, f6
     (zoom, pan_x, pan_y)
 }
 
+/// Zoom factor per pixel of scroll delta. Exponential mapping keeps small
+/// trackpad deltas and large mouse-wheel deltas proportional: a full
+/// trackpad swipe accumulates smoothly across its many events, while one
+/// mouse notch (~100px) is a comfortable single step.
+const WHEEL_ZOOM_SENSITIVITY: f64 = 0.0015;
+
+/// Higher sensitivity for trackpad pinch gestures, which arrive as ctrl+wheel
+/// events with much smaller deltas than a two-finger scroll.
+const PINCH_ZOOM_SENSITIVITY: f64 = 0.0075;
+
+/// Multiplier converting `deltaMode == 1` (lines) to pixels — Firefox mouse
+/// wheels report whole lines instead of pixels.
+const LINE_MODE_PX: f64 = 16.0;
+
+/// Multiplier converting `deltaMode == 2` (pages) to pixels.
+const PAGE_MODE_PX: f64 = 600.0;
+
+/// Pan values that keep the content point under (px, py) fixed while the
+/// zoom moves from `old_zoom` to `new_zoom` (container coordinates).
+fn anchored_pan(
+    old_zoom: f64,
+    new_zoom: f64,
+    px: f64,
+    pan_x: f64,
+    py: f64,
+    pan_y: f64,
+) -> (f64, f64) {
+    let content_x = (px - pan_x) / old_zoom;
+    let content_y = (py - pan_y) / old_zoom;
+    (px - content_x * new_zoom, py - content_y * new_zoom)
+}
+
+/// Multiplicative zoom factor for a wheel/pinch event. Negative delta (scroll
+/// up / pinch out) zooms in. Per-event exponent is clamped so an outlier
+/// delta can't jump the zoom in one frame.
+fn wheel_zoom_factor(delta_y: f64, delta_mode: u32, ctrl_key: bool) -> f64 {
+    let delta = match delta_mode {
+        1 => delta_y * LINE_MODE_PX,
+        2 => delta_y * PAGE_MODE_PX,
+        _ => delta_y,
+    };
+    let sensitivity = if ctrl_key { PINCH_ZOOM_SENSITIVITY } else { WHEEL_ZOOM_SENSITIVITY };
+    (-delta * sensitivity).clamp(-1.0, 1.0).exp()
+}
+
 /// Light-appearance override appended to every embedded/download SVG `<style>`
 /// block. The base styles reference the `--graph-*` tokens with dark hex
 /// fallbacks; this block redefines those tokens for standalone SVGs viewed
@@ -74,6 +119,7 @@ pub struct DiagramViewport {
     pan_start: RwSignal<(f64, f64)>,
     animate_to: Rc<dyn Fn(f64, f64, f64)>,
     zoom_anchored_at: Rc<dyn Fn(f64, f64, f64)>,
+    zoom_direct_anchored: Rc<dyn Fn(f64, f64, f64)>,
     cancel_animation: Rc<dyn Fn()>,
     observer_holder: Rc<RefCell<Option<(MeasureCallback, web_sys::ResizeObserver)>>>,
 }
@@ -178,11 +224,30 @@ impl DiagramViewport {
                 if (new_zoom - old_zoom).abs() < f64::EPSILON {
                     return;
                 }
-                let content_x = (px - pan_x.get()) / old_zoom;
-                let content_y = (py - pan_y.get()) / old_zoom;
-                let new_pan_x = px - content_x * new_zoom;
-                let new_pan_y = py - content_y * new_zoom;
+                let (new_pan_x, new_pan_y) =
+                    anchored_pan(old_zoom, new_zoom, px, pan_x.get(), py, pan_y.get());
                 animate_for_anchor(new_zoom, new_pan_x, new_pan_y);
+            }
+        });
+
+        // Instant (un-animated) anchored zoom for wheel/pinch gestures. Going
+        // through the tween here made continuous trackpad input crawl: every
+        // wheel event retargeted the 280ms ease from a barely-advanced value,
+        // so a whole swipe only moved the zoom a few percent. Direct
+        // manipulation should track the input 1:1.
+        let cancel_for_direct = cancel_animation.clone();
+        let zoom_direct_anchored: Rc<dyn Fn(f64, f64, f64)> = Rc::new({
+            move |new_zoom: f64, px: f64, py: f64| {
+                cancel_for_direct();
+                let old_zoom = zoom.get();
+                if (new_zoom - old_zoom).abs() < f64::EPSILON {
+                    return;
+                }
+                let (new_pan_x, new_pan_y) =
+                    anchored_pan(old_zoom, new_zoom, px, pan_x.get(), py, pan_y.get());
+                zoom.set(new_zoom);
+                pan_x.set(new_pan_x);
+                pan_y.set(new_pan_y);
             }
         });
 
@@ -197,6 +262,7 @@ impl DiagramViewport {
             pan_start,
             animate_to,
             zoom_anchored_at,
+            zoom_direct_anchored,
             cancel_animation,
             observer_holder: Rc::new(RefCell::new(None)),
         }
@@ -337,11 +403,14 @@ impl DiagramViewport {
     /// the event originates from a descendant.
     pub fn on_wheel(&self) -> impl Fn(WheelEvent) + use<> {
         let zoom = self.zoom;
-        let zoom_anchored_at = self.zoom_anchored_at.clone();
+        let zoom_direct_anchored = self.zoom_direct_anchored.clone();
         let container_ref = self.container_ref;
         move |ev: WheelEvent| {
             ev.prevent_default();
-            let factor = if ev.delta_y() < 0.0 { 1.1 } else { 1.0 / 1.1 };
+            // Magnitude-proportional, delta-mode aware; pinch gestures
+            // (ctrl+wheel) get a higher sensitivity.
+            let factor =
+                wheel_zoom_factor(ev.delta_y(), ev.delta_mode(), ev.ctrl_key());
             let new_zoom: f64 = (zoom.get() * factor).min(5.0).max(0.05);
             let (pointer_x, pointer_y) = match container_ref.get() {
                 Some(el) => {
@@ -350,7 +419,7 @@ impl DiagramViewport {
                 }
                 None => (ev.offset_x() as f64, ev.offset_y() as f64),
             };
-            zoom_anchored_at(new_zoom, pointer_x, pointer_y);
+            zoom_direct_anchored(new_zoom, pointer_x, pointer_y);
         }
     }
 
@@ -405,5 +474,85 @@ impl DiagramViewport {
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn given_small_trackpad_delta_when_converting_to_factor_then_it_is_mild() {
+        // A typical trackpad event delta (~4px) should nudge, not jump.
+        // Positive delta = scroll down = zoom out, so factor < 1.
+        let factor = wheel_zoom_factor(4.0, 0, false);
+        assert!(factor < 1.0);
+        assert!(factor > 0.98);
+    }
+
+    #[test]
+    fn given_swipe_of_many_events_when_accumulated_then_zoom_grows_fast() {
+        // 60 trackpad events of 4px each over a ~1s swipe should compound
+        // to a clearly visible zoom change (was ~1-2% before the fix)
+        let per_event = wheel_zoom_factor(-4.0, 0, false); // zoom-in direction
+        assert!(per_event.powi(60) > 1.4);
+    }
+
+    #[test]
+    fn given_mouse_notch_when_converting_to_factor_then_zoom_steps_comfortably() {
+        // One mouse-wheel notch (~100px up) → a comfortable single step
+        let factor = wheel_zoom_factor(-100.0, 0, false);
+        assert!(factor > 1.1);
+        assert!(factor < 1.25);
+    }
+
+    #[test]
+    fn given_scroll_directions_when_converting_to_factor_then_reciprocals() {
+        let up = wheel_zoom_factor(-100.0, 0, false);
+        let down = wheel_zoom_factor(100.0, 0, false);
+        assert!(up > 1.0);
+        assert!(down < 1.0);
+        assert!((down - 1.0 / up).abs() < 1e-9);
+    }
+
+    #[test]
+    fn given_line_delta_mode_when_converting_then_it_is_scaled_to_pixels() {
+        // Firefox reports lines; 3 lines ≈ 48px → bigger step than a 3px delta
+        // (zoom-out direction, so the bigger step means a smaller factor)
+        let lines = wheel_zoom_factor(3.0, 1, false);
+        let pixels = wheel_zoom_factor(3.0, 0, false);
+        assert!(lines < pixels);
+    }
+
+    #[test]
+    fn given_pinch_event_when_converting_to_factor_then_sensitivity_is_higher() {
+        // Compare zoom-in direction: pinch moves more per event than scroll
+        let pinch = wheel_zoom_factor(-4.0, 0, true);
+        let scroll = wheel_zoom_factor(-4.0, 0, false);
+        assert!(pinch > scroll);
+    }
+
+    #[test]
+    fn given_outlier_delta_when_converting_to_factor_then_exponent_is_clamped() {
+        // A huge delta can't jump more than one clamped step in a single event
+        let max_in = wheel_zoom_factor(-100_000.0, 0, false);
+        assert!((max_in - (1.0f64).exp()).abs() < 1e-9);
+        let max_out = wheel_zoom_factor(100_000.0, 0, false);
+        assert!((max_out - (-1.0f64).exp()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn given_zoom_change_when_computing_anchored_pan_then_anchor_point_stays_fixed() {
+        let (old_zoom, new_zoom) = (1.0, 2.0);
+        let (pan_x, pan_y) = (30.0, 40.0);
+        let (px, py) = (120.0, 90.0);
+        let (new_pan_x, new_pan_y) = anchored_pan(old_zoom, new_zoom, px, pan_x, py, pan_y);
+        // Content point under the anchor before and after must coincide
+        let before_x = (px - pan_x) / old_zoom;
+        let after_x = (px - new_pan_x) / new_zoom;
+        let before_y = (py - pan_y) / old_zoom;
+        let after_y = (py - new_pan_y) / new_zoom;
+        assert!((before_x - after_x).abs() < 1e-9);
+        assert!((before_y - after_y).abs() < 1e-9);
     }
 }
