@@ -268,6 +268,23 @@ impl DiagramViewport {
         let is_panning = self.is_panning;
         let pan_start = self.pan_start;
         move |ev: PointerEvent| {
+            // Ignore gestures that start on the floating toolbar (buttons,
+            // zoom readout). Taking pointer capture there would retarget the
+            // derived click event to the container, so the button's click
+            // handler would never fire (e.g. entity view toolbar).
+            if let Some(target) = ev
+                .target()
+                .and_then(|t| t.dyn_ref::<web_sys::Element>().cloned())
+            {
+                if target
+                    .closest(".diagram-controls")
+                    .ok()
+                    .flatten()
+                    .is_some()
+                {
+                    return;
+                }
+            }
             if ev.button() == 0 {
                 // Stop any in-flight zoom animation before direct manipulation
                 cancel_animation();
