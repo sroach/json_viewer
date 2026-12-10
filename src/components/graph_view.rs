@@ -116,6 +116,7 @@ pub fn GraphView(value: Value) -> AnyView {
                             // apply when the SVG is viewed standalone.
                             <style>
                                 {".graph-edge{stroke:var(--graph-edge,#636366);stroke-width:1.5;fill:none;stroke-linejoin:round;stroke-linecap:round;}.graph-edge-arrow{fill:var(--graph-edge,#636366);}.graph-edge-label{font-family:var(--font-mono,monospace);font-size:11px;font-weight:500;fill:var(--graph-edge-label,#98989D);paint-order:stroke;stroke:var(--graph-canvas-bg,#1C1C1E);stroke-width:3px;stroke-linejoin:round;}.graph-card-rect{fill:var(--graph-card-fill,#2C2C2E);stroke:var(--graph-card-hairline,rgba(84,84,88,0.65));stroke-width:0.5;}.graph-card-header{fill:var(--graph-card-header-bg,#3A3A3C);}.graph-card-separator{stroke:var(--graph-card-hairline,rgba(84,84,88,0.65));stroke-width:0.5;}.graph-card-title{font-family:var(--font-mono,monospace);font-size:12px;font-weight:600;fill:var(--graph-title,#BF5AF2);}.graph-field-text{font-family:var(--font-mono,monospace);font-size:11px;}.graph-field-key{fill:var(--graph-key,#BF5AF2);font-weight:500;}.graph-val-string{fill:var(--graph-string,#FF453A);}.graph-val-number{fill:var(--graph-number,#0A84FF);}.graph-val-boolean{fill:var(--graph-boolean,#BF5AF2);}.graph-val-null{fill:var(--graph-null,#8E8E93);}.graph-val-container{fill:var(--graph-key,#BF5AF2);}"}
+                                {crate::components::diagram_viewport::SVG_LIGHT_THEME}
                             </style>
                         </defs>
                         <g>

@@ -46,6 +46,12 @@ pub fn compute_fit(cw: f64, ch: f64, content_w: f64, content_h: f64) -> (f64, f6
     (zoom, pan_x, pan_y)
 }
 
+/// Light-appearance override appended to every embedded/download SVG `<style>`
+/// block. The base styles reference the `--graph-*` tokens with dark hex
+/// fallbacks; this block redefines those tokens for standalone SVGs viewed
+/// under a light OS appearance, mirroring the light block in app.css.
+pub const SVG_LIGHT_THEME: &str = "@media (prefers-color-scheme: light){:root{--graph-canvas-bg:#F2F2F7;--graph-card-fill:#FFFFFF;--graph-card-header-bg:#F2F2F7;--graph-card-hairline:rgba(60,60,67,0.29);--graph-title:#8944AB;--graph-key:#8944AB;--graph-string:#D70015;--graph-number:#0062CC;--graph-boolean:#8944AB;--graph-null:#6C6C70;--graph-edge:#8E8E93;--graph-edge-label:#6C6C70;--text-primary:#1C1C1E;}}";
+
 /// ResizeObserver callback type; kept alive by the holder inside the viewport
 type MeasureCallback = Closure<dyn FnMut(js_sys::Array, web_sys::ResizeObserver)>;
 

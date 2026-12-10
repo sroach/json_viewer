@@ -1,5 +1,6 @@
 /* === CSS Variables / Dark Theme === */
 :root {
+    color-scheme: dark light;
     --bg-primary: #1e1e2e;
     --bg-secondary: #181825;
     --bg-tertiary: #313244;
@@ -49,6 +50,57 @@
     --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
     --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
     --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* === Light Theme (Apple system light palette, driven by prefers-color-scheme) === */
+@media (prefers-color-scheme: light) {
+    :root {
+        --bg-primary: #ffffff;
+        --bg-secondary: #f2f2f7;
+        --bg-tertiary: #e5e5ea;
+        --bg-surface: #d1d1d6;
+        --text-primary: #1c1c1e;
+        --text-secondary: #3a3a3c;
+        --text-muted: #6c6c70;
+        --accent: #007aff;
+        --accent-hover: #0062cc;
+        --border: #d1d1d6;
+        --success: #248a3d;
+        --warning: #b25000;
+        --error: #d70015;
+        --info: #0071a4;
+        --purple: #8944ab;
+        --peach: #b25000;
+        --teal: #0e7490;
+        --pink: #d32f5f;
+        --yellow: #9e7c00;
+        --green: #248a3d;
+        --blue: #0062cc;
+        --red: #d70015;
+        --mauve: #8944ab;
+        --overlay: rgba(0, 0, 0, 0.4);
+        /* Graph/entity views — Apple system light palette tokens */
+        --graph-canvas-bg: #f2f2f7;
+        --graph-card-fill: #ffffff;
+        --graph-card-header-bg: #f2f2f7;
+        --graph-card-hairline: rgba(60, 60, 67, 0.29);
+        --graph-title: #8944ab;
+        --graph-key: #8944ab;
+        --graph-string: #d70015;
+        --graph-number: #0062cc;
+        --graph-boolean: #8944ab;
+        --graph-null: #6c6c70;
+        --graph-edge: #8e8e93;
+        --graph-edge-label: #6c6c70;
+        --graph-toolbar-bg: rgba(242, 242, 247, 0.72);
+        --graph-toolbar-border: rgba(0, 0, 0, 0.1);
+        --graph-control-fg: #1c1c1e;
+        --graph-control-hover: rgba(0, 0, 0, 0.05);
+        --graph-control-active: rgba(0, 0, 0, 0.09);
+        --graph-control-muted: #6c6c70;
+        --graph-focus-ring: rgba(0, 122, 255, 0.4);
+        --shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
 }
 
 /* === Reset & Base === */

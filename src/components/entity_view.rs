@@ -83,6 +83,7 @@ pub fn EntityView(value: Value) -> AnyView {
         svg.push_str("<marker id=\"entity-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path class=\"entity-connection-arrow\" d=\"M 0 1 L 9 5 L 0 9 z\"/></marker>");
         svg.push_str("<style>");
         svg.push_str(EMBEDDED_STYLE);
+        svg.push_str(crate::components::diagram_viewport::SVG_LIGHT_THEME);
         svg.push_str("</style></defs>");
         
         // Background
