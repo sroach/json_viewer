@@ -2,7 +2,7 @@ use leptos::prelude::*;
 use serde_json::Value;
 
 use crate::services::json_parser;
-use crate::components::{TreeView, GraphView, TableView, SchemaView, EntityView, ViewTabs};
+use crate::components::{TreeView, GraphView, TableView, SchemaView, EntityView, ViewTabs, AboutDialog};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ViewTab {
@@ -33,6 +33,7 @@ impl ViewTab {
 pub fn App() -> impl IntoView {
     let raw_json = RwSignal::new(String::new());
     let active_tab = RwSignal::new(ViewTab::Tree);
+    let about_open = RwSignal::new(false);
 
     // Single Effect: parse JSON once, update both signals atomically
     let parsed_value = RwSignal::new(None);
@@ -61,6 +62,18 @@ pub fn App() -> impl IntoView {
         <div class="app-container">
             <div class="app-header">
                 <h1>"JSON Formatter & Visualizer"</h1>
+                <button
+                    class="about-button"
+                    on:click=move |_| about_open.set(true)
+                    title="About"
+                    aria_label="About"
+                >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke_width="2" stroke_linecap="round" stroke_linejoin="round" aria_hidden="true">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="12" y1="16" x2="12" y2="12"/>
+                        <line x1="12" y1="8" x2="12.01" y2="8"/>
+                    </svg>
+                </button>
             </div>
             <div class="app-body">
                 <JsonInput raw_json=raw_json />
@@ -70,6 +83,7 @@ pub fn App() -> impl IntoView {
                     has_error=has_error
                 />
             </div>
+            <AboutDialog open=about_open />
         </div>
     }
 }
