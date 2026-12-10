@@ -4,6 +4,38 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JSON Formatter & Visualizer</title>
+    <meta name="description" content="Format, explore, and visualize JSON in your browser. Tree, table, and graph views with pan & zoom — all client-side, nothing leaves your device.">
+    <meta name="theme-color" content="#1e1e2e">
+
+    <!--
+      Link-preview metadata (Open Graph + Twitter cards).
+      Chat tools (Teams, Signal, iMessage, Slack…) fetch the URL server-side and
+      read these tags from the raw HTML — they do NOT execute JavaScript, so this
+      metadata must live in index.html itself, not be injected at runtime.
+      og:image MUST be an absolute, publicly reachable URL. Update the
+      sroach.github.io/json_viewer base below if you deploy somewhere else.
+    -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="JSON Formatter & Visualizer">
+    <meta property="og:title" content="JSON Formatter & Visualizer">
+    <meta property="og:description" content="Format, explore, and visualize JSON in your browser. Tree, table, and graph views with pan & zoom — all client-side, nothing leaves your device.">
+    <meta property="og:url" content="https://sroach.github.io/json_viewer/">
+    <meta property="og:image" content="https://sroach.github.io/json_viewer/assets/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="JSON Formatter & Visualizer — format, explore and visualize JSON">
+    <meta property="og:locale" content="en_US">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="JSON Formatter & Visualizer">
+    <meta name="twitter:description" content="Format, explore, and visualize JSON in your browser. Tree, table, and graph views with pan & zoom — all client-side.">
+    <meta name="twitter:image" content="https://sroach.github.io/json_viewer/assets/og-image.png">
+
+    <!-- Icons (trunk copies/fingerprints these into dist) -->
+    <link data-trunk rel="icon" href="assets/icon.svg" type="image/svg+xml">
+    <link data-trunk rel="copy-dir" href="assets">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+
     <link data-trunk rel="css" href="src/styles/app.css">
 </head>
 <body>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- App icon: dark rounded square with accent-colored JSON braces -->
+  <rect width="512" height="512" rx="112" fill="#1e1e2e"/>
+  <rect x="8" y="8" width="496" height="496" rx="104" fill="none" stroke="#313244" stroke-width="16"/>
+  <g fill="none" stroke="#89b4fa" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 196 136 C 156 136 148 168 148 208 C 148 236 136 248 116 256 C 136 264 148 276 148 304 C 148 344 156 376 196 376"/>
+    <path d="M 316 136 C 356 136 364 168 364 208 C 364 236 376 248 396 256 C 376 264 364 276 364 304 C 364 344 356 376 316 376"/>
+  </g>
+  <circle cx="256" cy="256" r="28" fill="#f5c2e7"/>
+</svg>
