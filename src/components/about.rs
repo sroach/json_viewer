@@ -61,7 +61,7 @@ pub fn AboutDialog(open: RwSignal<bool>) -> impl IntoView {
                                 {format!("Version {}", env!("CARGO_PKG_VERSION"))}
                             </div>
                             <p class="about-desc">
-                                "Format, explore, and visualize JSON in your browser. Tree, table, and graph views — 100% client-side, nothing leaves your device."
+                                "Format, explore, and visualize JSON in your browser. Tree, table, graph, and side-by-side compare views — 100% client-side, nothing leaves your device."
                             </p>
 
                             <div class="about-meta">

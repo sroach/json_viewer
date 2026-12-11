@@ -1115,3 +1115,308 @@ body {
         border-bottom: 1px solid var(--border);
     }
 }
+
+/* === Compare Mode (input) === */
+.input-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.input-panel--compare {
+    width: 720px;
+    min-width: 480px;
+    max-width: 1100px;
+}
+
+.compare-swap-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 8px 12px 0;
+}
+
+.swap-button {
+    padding: 5px 12px;
+    font-size: 12px;
+    font-family: var(--font-sans);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-tertiary);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.swap-button:hover {
+    background-color: var(--bg-surface);
+    border-color: var(--accent);
+}
+
+.compare-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background-color: var(--border);
+    flex: 1;
+    min-height: 0;
+}
+
+.pane-header {
+    padding: 8px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    background-color: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+/* === Compare Mode (diff view) === */
+.compare-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.compare-options {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.compare-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.compare-option input[type="checkbox"] {
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.compare-ignore-input {
+    flex: 1;
+    min-width: 200px;
+    padding: 6px 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    outline: none;
+    transition: border-color 0.15s;
+}
+
+.compare-ignore-input:focus {
+    border-color: var(--accent);
+}
+
+.compare-ignore-input::placeholder {
+    color: var(--text-muted);
+}
+
+.compare-summary-bar {
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.diff-summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+}
+
+.diff-summary--clean {
+    color: var(--green);
+    font-family: var(--font-sans);
+}
+
+.diff-clean-icon {
+    font-size: 14px;
+}
+
+.diff-count {
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+}
+
+.diff-count--added {
+    color: var(--green);
+    background-color: rgba(166, 227, 161, 0.12);
+}
+
+.diff-count--modified {
+    color: var(--yellow);
+    background-color: rgba(249, 226, 175, 0.12);
+}
+
+.diff-count--removed {
+    color: var(--red);
+    background-color: rgba(243, 139, 168, 0.12);
+}
+
+.diff-count--type-changed {
+    color: var(--purple);
+    background-color: rgba(203, 166, 247, 0.12);
+}
+
+.diff-nav {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.diff-nav button {
+    padding: 4px 10px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-tertiary);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.diff-nav button:hover:not(:disabled) {
+    background-color: var(--bg-surface);
+    border-color: var(--accent);
+}
+
+.diff-nav button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.diff-position {
+    color: var(--text-muted);
+    min-width: 56px;
+    text-align: center;
+}
+
+.diff-list {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.diff-entry {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--bg-tertiary);
+    border-left: 3px solid transparent;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.diff-entry:hover {
+    background-color: var(--bg-tertiary);
+}
+
+.diff-entry--added {
+    border-left-color: var(--green);
+}
+
+.diff-entry--removed {
+    border-left-color: var(--red);
+}
+
+.diff-entry--modified {
+    border-left-color: var(--yellow);
+}
+
+.diff-entry--type-changed {
+    border-left-color: var(--purple);
+}
+
+.diff-entry--current {
+    background-color: var(--bg-tertiary);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.diff-badge {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    font-weight: 700;
+    font-size: 11px;
+}
+
+.diff-badge--added {
+    color: var(--green);
+    background-color: rgba(166, 227, 161, 0.15);
+}
+
+.diff-badge--removed {
+    color: var(--red);
+    background-color: rgba(243, 139, 168, 0.15);
+}
+
+.diff-badge--modified {
+    color: var(--yellow);
+    background-color: rgba(249, 226, 175, 0.15);
+}
+
+.diff-badge--type-changed {
+    color: var(--purple);
+    background-color: rgba(203, 166, 247, 0.15);
+}
+
+.diff-path {
+    color: var(--accent);
+}
+
+.diff-values {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.diff-value--old {
+    color: var(--red);
+    text-decoration: line-through;
+    text-decoration-color: rgba(243, 139, 168, 0.4);
+}
+
+.diff-value--new {
+    color: var(--green);
+}
+
+.diff-arrow {
+    color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+    .input-panel--compare {
+        width: 100%;
+        height: 360px;
+    }
+}
