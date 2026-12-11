@@ -1,7 +1,17 @@
 use leptos::prelude::*;
 use serde_json::Value;
 
+use crate::components::diff_tree_view::DiffTreeView;
 use crate::services::json_diff::{self, DiffEntry, DiffKind, DiffOptions};
+
+/// How the differences are presented below the summary bar.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DiffDisplay {
+    /// Flat, color-coded change list.
+    List,
+    /// Side-by-side trees with diff-colored nodes.
+    Trees,
+}
 
 /// Truncates a compact-JSON preview to at most `max` chars (plus ellipsis).
 fn truncate_preview(s: &str, max: usize) -> String {
@@ -22,6 +32,9 @@ pub fn CompareView(
     current_index: RwSignal<usize>,
 ) -> impl IntoView {
     // Diff recomputes only when the documents or the options change.
+    // Clones keep `left`/`right` available for the tree view below.
+    let left_for_diff = left.clone();
+    let right_for_diff = right.clone();
     let diff = Memo::new(move |_| {
         let patterns: Vec<String> = ignore_paths
             .get()
@@ -34,7 +47,7 @@ pub fn CompareView(
             ignore_patterns: patterns,
             array_order_insensitive: array_order_insensitive.get(),
         };
-        json_diff::diff(&left, &right, &opts)
+        json_diff::diff(&left_for_diff, &right_for_diff, &opts)
     });
 
     // Reset navigation whenever the diff itself changes.
@@ -75,6 +88,9 @@ pub fn CompareView(
         array_order_insensitive.set(target.checked());
     };
 
+    // Presentation switch: change list vs. side-by-side diff trees.
+    let display_mode = RwSignal::new(DiffDisplay::List);
+
     view! {
         <div class="compare-view">
             <div class="compare-options">
@@ -93,6 +109,28 @@ pub fn CompareView(
                     prop:value=move || ignore_paths.get()
                     on:input=on_ignore_input
                 />
+                <div class="compare-display-toggle" role="group" aria_label="Diff display">
+                    <button
+                        class=move || format!(
+                            "compare-display-button{}",
+                            if display_mode.get() == DiffDisplay::List { " active" } else { "" }
+                        )
+                        on:click=move |_| display_mode.set(DiffDisplay::List)
+                        title="Show the change list"
+                    >
+                        "Changes"
+                    </button>
+                    <button
+                        class=move || format!(
+                            "compare-display-button{}",
+                            if display_mode.get() == DiffDisplay::Trees { " active" } else { "" }
+                        )
+                        on:click=move |_| display_mode.set(DiffDisplay::Trees)
+                        title="Show side-by-side diff trees"
+                    >
+                        "Trees"
+                    </button>
+                </div>
             </div>
             <div class="compare-summary-bar">
                 {move || {
@@ -126,13 +164,23 @@ pub fn CompareView(
                     }.into_any()
                 }}
             </div>
-            <div class="diff-list">
-                {move || {
-                    diff.get().into_iter().enumerate().map(|(i, entry)| {
-                        view! { <DiffEntryRow entry=entry index=i current_index=current_index /> }
-                    }).collect_view()
-                }}
-            </div>
+            {move || match display_mode.get() {
+                DiffDisplay::List => view! {
+                    <div class="diff-list">
+                        {diff.get().into_iter().enumerate().map(|(i, entry)| {
+                            view! { <DiffEntryRow entry=entry index=i current_index=current_index /> }
+                        }).collect_view()}
+                    </div>
+                }.into_any(),
+                DiffDisplay::Trees => view! {
+                    <DiffTreeView
+                        left=left.clone()
+                        right=right.clone()
+                        diff=diff
+                        current_index=current_index
+                    />
+                }.into_any(),
+            }}
         </div>
     }
 }
@@ -146,6 +194,14 @@ fn DiffEntryRow(
     let id = format!("diff-entry-{}", index);
     let badge_class = format!("diff-badge diff-badge--{}", entry.kind.css_class());
     let kind_class = format!("diff-entry diff-entry--{}", entry.kind.css_class());
+    // Reactive: the row the navigation points at gets the highlight class.
+    let kind_class = move || {
+        if current_index.get() == index {
+            format!("{} diff-entry--current", kind_class)
+        } else {
+            kind_class.clone()
+        }
+    };
     let on_click = move |_| current_index.set(index);
 
     let values_view = match (&entry.old_value, &entry.new_value) {

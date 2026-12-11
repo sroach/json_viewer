@@ -1414,6 +1414,150 @@ body {
     color: var(--text-muted);
 }
 
+/* Segmented switch between the change list and the side-by-side trees */
+.compare-display-toggle {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.compare-display-button {
+    padding: 5px 12px;
+    font-size: 12px;
+    font-family: var(--font-sans);
+    background-color: var(--bg-tertiary);
+    color: var(--text-secondary);
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.compare-display-button + .compare-display-button {
+    border-left: 1px solid var(--border);
+}
+
+.compare-display-button:hover {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.compare-display-button.active {
+    background-color: rgba(137, 180, 250, 0.15);
+    color: var(--accent);
+}
+
+/* === Compare Mode (side-by-side diff trees) === */
+.diff-tree-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background-color: var(--border);
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.diff-tree-pane {
+    background-color: var(--bg-primary);
+    overflow: auto;
+    min-width: 0;
+}
+
+.diff-tree-pane-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    background-color: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+}
+
+.diff-tree-pane-label {
+    color: var(--text-primary);
+}
+
+.diff-tree-legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--text-muted);
+}
+
+.diff-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.diff-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+}
+
+.diff-legend-dot--added {
+    background-color: rgba(166, 227, 161, 0.6);
+}
+
+.diff-legend-dot--removed {
+    background-color: rgba(243, 139, 168, 0.6);
+}
+
+.diff-legend-dot--modified {
+    background-color: rgba(249, 226, 175, 0.6);
+}
+
+.diff-tree-pane-body {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.8;
+    padding: 8px 12px 24px;
+}
+
+/* Diff colors on tree rows. Double class so the tint survives the
+   generic `.tree-node-content:hover` background override. */
+.diff-tree-node.diff-tree-node--added {
+    background-color: rgba(166, 227, 161, 0.12);
+    box-shadow: inset 2px 0 0 var(--green);
+}
+
+.diff-tree-node.diff-tree-node--removed {
+    background-color: rgba(243, 139, 168, 0.12);
+    box-shadow: inset 2px 0 0 var(--red);
+}
+
+.diff-tree-node.diff-tree-node--modified {
+    background-color: rgba(249, 226, 175, 0.12);
+    box-shadow: inset 2px 0 0 var(--yellow);
+}
+
+.diff-tree-node.diff-tree-node--type-changed {
+    background-color: rgba(203, 166, 247, 0.12);
+    box-shadow: inset 2px 0 0 var(--purple);
+}
+
+/* Navigation target: accent ring (outline keeps the kind colors intact) */
+.diff-tree-node.diff-tree-node--current {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+}
+
 @media (max-width: 768px) {
     .input-panel--compare {
         width: 100%;

@@ -16,7 +16,7 @@ A web-based JSON formatter and visualizer built with **Rust**, **Leptos**, and *
   - 📋 **Table View** — Sortable table for JSON arrays of objects with nested value tooltips
   - 📐 **Schema View** — Inferred JSON schema showing types, nested structures, and array element types
   - 🔗 **Entity View** — Connected entity cards showing instance data flow with SVG download
-- **Compare Mode** — Side-by-side JSON A/B comparison with a color-coded change list (`+` added, `-` removed, `~` modified, `T` type-changed), JSONPath labels, prev/next difference navigation, ignore-path patterns (e.g. `$.items[*].updatedAt`), and array-order-insensitive matching
+- **Compare Mode** — Side-by-side JSON A/B comparison with two presentations: a color-coded change list (`+` added, `-` removed, `~` modified, `T` type-changed) and a side-by-side diff-colored tree where added/removed subtrees and modified values are highlighted in place; JSONPath labels, prev/next difference navigation (scrolls both trees to the current change), ignore-path patterns (e.g. `$.items[*].updatedAt`), and array-order-insensitive matching
 - **Dark Theme** — Catppuccin Mocha palette with consistent color coding across all views
 - **100% Client-Side** — No server required; all processing happens in your browser via WebAssembly
 
@@ -78,7 +78,8 @@ Creates an optimized static bundle in the `dist/` directory, ready for deploymen
 │   │   ├── table_view.rs    # Sortable HTML table for arrays
 │   │   ├── schema_view.rs   # Inferred JSON schema display
 │   │   ├── entity_view.rs   # Connected entity cards
-│   │   └── compare_view.rs  # Side-by-side JSON diff with change list
+│   │   ├── compare_view.rs  # Side-by-side JSON diff with change list
+│   │   └── diff_tree_view.rs # Side-by-side diff-colored tree rendering
 │   ├── services/
 │   │   ├── mod.rs
 │   │   ├── json_parser.rs   # JSON parsing with error locations
